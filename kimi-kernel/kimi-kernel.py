@@ -54,9 +54,11 @@ LOG = os.path.join(ROOT, "kimi-kernel.log")
 PORT = 17890
 API_PORT = 19091
 API_SECRET = "kimi"
-PIN_NODE = "香港-优化2"  # 固定节点；设为 None 则不固定（沿用配置原有顺序）
+PIN_NODE = "日本JP-HY2"  # 固定节点；设为 None 则不固定（沿用配置原有顺序）
 FLCLASH_CFG = os.path.join(os.environ.get("APPDATA", ""), "com.follow", "clash", "config.yaml")
 KIMI_EXE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Kimi Code Canary", "Kimi Code Canary.exe")
+# 内网直连白名单：除本机外，把公司内网域名/网段排除在代理外（内网 git、设备、板卡等直连）
+INTRANET_NO_PROXY = "localhost,127.0.0.1,::1,code.lfxstek.lan,.lfxstek.lan,192.168.0.0/16"
 
 
 def log(msg):
@@ -176,17 +178,69 @@ def ensure_kernel():
     sys.exit("内核启动超时")
 
 
+KIMI_PID_FILE = os.path.join(HOME_DIR, "kimi.pid")
+
+
+def kimi_pids():
+    out = run(["tasklist", "/FI", "IMAGENAME eq Kimi Code Canary.exe", "/NH", "/FO", "CSV"]).stdout
+    pids = []
+    for line in out.splitlines():
+        parts = [p.strip('"') for p in line.split('","')]
+        if len(parts) >= 2 and parts[0].lower() == "kimi code canary.exe":
+            try:
+                pids.append(int(parts[1]))
+            except ValueError:
+                pass
+    return pids
+
+
+def stop_kimi():
+    """关闭现有 Kimi Code Canary（先发关闭消息，超时再强杀）。"""
+    run(["taskkill", "/IM", "Kimi Code Canary.exe"], timeout=10)
+    for _ in range(16):
+        if not kimi_pids():
+            return True
+        time.sleep(0.5)
+    run(["taskkill", "/IM", "Kimi Code Canary.exe", "/F", "/T"], timeout=10)
+    for _ in range(10):
+        if not kimi_pids():
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def start_kimi():
     if not os.path.exists(KIMI_EXE):
         sys.exit(f"找不到 Kimi Code：{KIMI_EXE}")
     env = os.environ.copy()
     env["HTTPS_PROXY"] = f"http://127.0.0.1:{PORT}"
     env["HTTP_PROXY"] = f"http://127.0.0.1:{PORT}"
-    env["NO_PROXY"] = "localhost,127.0.0.1,::1"
-    env["no_proxy"] = "localhost,127.0.0.1,::1"
-    subprocess.Popen([KIMI_EXE], cwd=os.path.dirname(KIMI_EXE), env=env)
+    # 内网直连白名单：内网 git（code.lfxstek.lan）等不走代理，其余外网照常走 17890
+    env["NO_PROXY"] = INTRANET_NO_PROXY
+    env["no_proxy"] = INTRANET_NO_PROXY
+    tracked = None
+    try:
+        tracked = int(open(KIMI_PID_FILE).read().strip())
+    except (OSError, ValueError):
+        pass
+    pids = kimi_pids()
+    if pids and tracked in pids:
+        print("Kimi Code 已在运行（走代理）")
+        return
+    if pids:
+        # 现有实例不是本脚本拉起的（没有 HTTPS_PROXY），关掉重开
+        log(f"start_kimi: 发现未走代理的实例 {pids}，先关闭")
+        if not stop_kimi():
+            log("start_kimi: 旧实例没能关掉，仍尝试启动")
+        time.sleep(0.5)
+    p = subprocess.Popen([KIMI_EXE], cwd=os.path.dirname(KIMI_EXE), env=env)
+    try:
+        os.makedirs(HOME_DIR, exist_ok=True)
+        open(KIMI_PID_FILE, "w").write(str(p.pid))
+    except OSError:
+        pass
     print(f"已启动 Kimi Code Canary（HTTPS_PROXY=http://127.0.0.1:{PORT}）")
-    log("kimi started")
+    log(f"kimi started pid={p.pid}")
 
 
 def status():

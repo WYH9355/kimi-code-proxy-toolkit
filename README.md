@@ -9,7 +9,8 @@
 - 我们另外用 Concord 官方命令行内核跑一个独立实例，专供 Kimi Code 走代理：
   - Kimi 专用内核 `mixed-port = 127.0.0.1:17890`；FlClash 桌面版照常用 `7890`，互不干扰。
   - Kimi Code 的引擎子进程只认环境变量 `HTTPS_PROXY`（不读 Windows 系统代理），
-    启动时把 `HTTPS_PROXY=http://127.0.0.1:17890`、`NO_PROXY=localhost,127.0.0.1,::1` 传给它即可。
+    启动时把 `HTTPS_PROXY=http://127.0.0.1:17890`、`NO_PROXY=localhost,127.0.0.1,::1,code.lfxstek.lan,.lfxstek.lan,192.168.0.0/16` 传给它即可。
+  - `NO_PROXY` 里的内网域名/网段会直连（内网 git `code.lfxstek.lan` 等不会被代理拦成 502），其余外网仍走代理。
   - 内核配置从 FlClash 当前订阅配置复制生成，并把「节点选择」**固定到测出的最优节点**。
 - `od-node-bench` 用来在 **日本 / 新加坡 / 香港** 节点里测出访问 OD 最快且最稳的节点。
 
@@ -35,7 +36,7 @@
 
    只测日本/新加坡/香港节点，最后会输出「建议选：<节点名>」。
    把该节点名填进 `kimi-kernel/kimi-kernel.py` 的 `PIN_NODE = "..."`。
-   （本机当前定为 `香港-优化2`；换机器/换订阅后名字可能不同，重新跑一次即可。）
+   （节点名不固定，以每次测速输出的「建议选」为准；换机器/换订阅后重新跑一次即可。）
 3. **启动专用内核 + Kimi Code**：双击 `kimi-kernel\start-kimi.cmd`（无黑框）。
    - 首次会自动从 FlClash 配置生成 `kimi-kernel\home\config.yaml`（改端口、关 TUN、固定节点），
      并从 FlClash 配置目录复制 Geo 数据库。

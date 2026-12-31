@@ -36,6 +36,22 @@ SECRET = "odbench"
 BASE = f"http://127.0.0.1:{API_PORT}"
 
 
+def _port_in_use(port):
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.3)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def pick_ports(mixed=MIXED_PORT, api=API_PORT, span=20):
+    """选一对空闲端口：从默认值向后找，避开专用内核 17890 / FlClash 7890 等已占用端口。"""
+    for off in range(span):
+        m, a = mixed + off, api + off
+        if not _port_in_use(m) and not _port_in_use(a):
+            return m, a
+    sys.exit("找不到可用的 mixed/API 端口（17890..17909 / 19090..19109 都被占用）")
+
+
 def run(cmd, timeout=20):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                           encoding="utf-8", errors="replace")
@@ -132,6 +148,14 @@ def main():
         sys.exit(f"找不到 concord.exe：{a.concord}，见文件头注释")
     if not os.path.exists(a.config):
         sys.exit(f"找不到 FlClash 配置：{a.config}")
+
+    global MIXED_PORT, API_PORT, BASE
+    chosen = pick_ports()
+    if chosen != (MIXED_PORT, API_PORT):
+        print(f"默认端口 {MIXED_PORT}/{API_PORT} 已被占用（专用内核或 FlClash），"
+              f"改用 {chosen[0]}/{chosen[1]}")
+    MIXED_PORT, API_PORT = chosen
+    BASE = f"http://127.0.0.1:{API_PORT}"
 
     home = os.path.join(os.path.dirname(os.path.abspath(__file__)), "concord-home")
     os.makedirs(home, exist_ok=True)

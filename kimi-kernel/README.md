@@ -37,7 +37,7 @@ python kimi-kernel.py regen     # 重新从 FlClash 配置生成 home/config.yam
 - 两套内核读的配置内容相同（节点/规则），但各自一个进程，互不影响；FlClash 界面随便用。
 - FlClash 订阅更新后，运行一次 `python kimi-kernel.py regen`（或在 `start` 时自动检测 `config.yaml` 比
   FlClash 配置旧时重新生成）。
-- Kimi Code 启动环境变量：`HTTPS_PROXY=http://127.0.0.1:17890`、`NO_PROXY=localhost,127.0.0.1,::1`。
+- Kimi Code 启动环境变量：`HTTPS_PROXY=http://127.0.0.1:17890`、`NO_PROXY=localhost,127.0.0.1,::1,code.lfxstek.lan,.lfxstek.lan,192.168.0.0/16`（内网 git / 设备直连不走代理，外网走代理）。
 
 ## 拉起的 Kimi Code 走哪个端口
 
@@ -52,7 +52,7 @@ python kimi-kernel.py regen     # 重新从 FlClash 配置生成 home/config.yam
 1. 测速只测 日本/新加坡/香港：`od-node-bench.py` 的 `group_members` 只保留 `日本`、`新加坡`、`香港` 开头的节点（其余大洲跳过）。
 2. 内核不出黑框：`kimi-kernel.py` 用 WMI `Win32_ProcessStartup ShowWindow=0` 启动 concord
    （conhost 的 ConsoleWindowClass 窗口为 hidden）；`start-kimi.cmd` 调 `start-kimi.vbs` → `pythonw`，全程无黑框。
-3. 固定节点：`kimi-kernel.py` 的 `PIN_NODE = "香港-优化2"`，`gen_config()` 每次生成配置时把它挪到
+3. 固定节点：`kimi-kernel.py` 的 `PIN_NODE = "<测速建议的节点名>"`（不固定，按每次测速结果填），`gen_config()` 每次生成配置时把它挪到
    「节点选择」第一位（select 组默认选第一项）；订阅更新后 `regen-restart` 也会保持固定。
 
 ## 日常操作（速查）
